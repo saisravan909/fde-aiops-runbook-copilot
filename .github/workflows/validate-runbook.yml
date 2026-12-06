@@ -1,0 +1,35 @@
+name: FDE Guardrail & Shadow Mode Validation
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  validate-fde-blueprint:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Security & Governance Guardrail Check (YAML Contract)
+        run: |
+          python -c "
+          with open('runbook-contract.yaml') as f:
+              text = f.read()
+          assert 'pii_exposure: false' in text, 'FAIL: PII exposure must be false!'
+          assert 'HUMAN_IN_THE_LOOP_REQUIRED' in text, 'FAIL: Human-in-the-loop approval required!'
+          assert 'hardcoded_secrets_allowed: false' in text, 'FAIL: Hardcoded secrets prohibited!'
+          print('PASS: All FDE governance and zero-PII guardrails verified.')
+          "
+
+      - name: Run Shadow Mode Precision, Recall & Net ROI Evaluator
+        run: |
+          python evaluate_shadow_mode.py
