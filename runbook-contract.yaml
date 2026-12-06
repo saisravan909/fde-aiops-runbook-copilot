@@ -1,0 +1,59 @@
+# ==============================================================================
+# FDE PHASE 4 (TRANSFER) STANDARD: SELF-DOCUMENTING RUNBOOK CONTRACT
+# Purpose: Enforces RBAC, secrets hygiene, health checks, and rollback safety
+#          before any human-approved remediation action is promoted to production.
+# ==============================================================================
+
+runbook_id: "RB-104"
+title: "Graceful Worker Thread Flush & Heap Reclamation"
+version: "1.2.0"
+owner_team: "Enterprise-Middleware-Ops"
+risk_tier: "LOW"
+
+governance:
+  data_classification: "MACHINE_TELEMETRY_ONLY"
+  pii_exposure: false
+  execution_mode: "HUMAN_IN_THE_LOOP_REQUIRED"
+  min_confidence_threshold: 0.85
+  required_rbac_role: "ops-infra-engineer-tier2"
+  audit_hash_required: true
+
+target_environment:
+  os_family: "Linux-RHEL"
+  ci_class: "cmdb_ci_app_server"
+  block_during_active_change_window: true
+
+inputs:
+  - name: "target_hostname"
+    type: "string"
+    required: true
+    validation_regex: "^[a-zA-Z0-9-]+$"
+  - name: "service_unit"
+    type: "string"
+    default: "midtier-worker.service"
+
+credentials:
+  vault_provider: "enterprise-secrets-vault"
+  credential_alias: "vault://ops/middleware/service-restart-svc"
+  hardcoded_secrets_allowed: false
+
+execution_steps:
+  pre_check:
+    command: "systemctl is-active {{service_unit}} && df -h /var/log"
+    expected_exit_code: 0
+  remediation_action:
+    command: "systemctl reload-or-restart {{service_unit}}"
+    timeout_seconds: 60
+  post_check_health_probe:
+    command: "curl -sf http://localhost:8080/health | grep -q 'UP'"
+    retry_attempts: 3
+    retry_delay_seconds: 5
+  rollback_procedure:
+    description: "If health probe fails after 3 attempts, restore previous worker config and escalate P2 bridge."
+    command: "systemctl revert {{service_unit}} && exit 1"
+
+finops_and_sla_baseline:
+  historical_manual_mttr_minutes: 45
+  projected_gross_savings_minutes: 25
+  sla_stability_hold_hours: 72
+  estimated_memory_reclaimed_gb: 4.2
