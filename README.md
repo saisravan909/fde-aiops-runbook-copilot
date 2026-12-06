@@ -37,3 +37,13 @@ flowchart LR
     E -- Approved --> F[5. Governed Execution<br/>Pre-Check -> Action -> Health Probe]
     F --> G[6. 72-Hr SLA Hold<br/>Deduct Review Drag & Verify Stability]
     G --> H[(Audited Value Ledger<br/>Net Hours & FinOps ROI)]
+## 3. The 5-Phase FDE Delivery Lifecycle
+
+This blueprint follows a repeatable **5-Phase Forward Deployed Engineering (FDE)** pipeline—moving an operational bottleneck from initial frontline discovery to permanent team ownership, with an explicit **Exit Gate** between every phase:
+
+```mermaid
+flowchart LR
+    P1["1. Discover<br/>Baseline & Data Hygiene"] -->|Gate: Zero PII &<br/>Baseline Locked| P2["2. Build<br/>YAML Runbooks & ML"]
+    P2 -->|Gate: CI Lint &<br/>RBAC Verified| P3["3. Deploy<br/>60-Day Shadow Mode"]
+    P3 -->|Gate: >=85% Precision<br/>& 72-Hr SLA Hold| P4["4. Transfer<br/>Ops Handoff & Docs"]
+    P4 -->|Gate: Team Trained &<br/>Runbooks Owned| P5["5. Communicate<br/>Attested ROI & Scale"]
