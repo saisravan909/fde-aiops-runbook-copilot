@@ -1,0 +1,59 @@
+# ==============================================================================
+# FDE PHASE 4 (TRANSFER) STANDARD: SELF-DOCUMENTING RUNBOOK CONTRACT
+# Purpose: Reclaims memory on Redis session caches experiencing OOM/eviction
+#          pressure while protecting active keys and verifying latency probes.
+# ==============================================================================
+
+runbook_id: "RB-112"
+title: "Redis Session Cache Eviction & Stale Client Pruning"
+version: "1.0.0"
+owner_team: "Platform-Caching-Ops"
+risk_tier: "MEDIUM"
+
+governance:
+  data_classification: "MACHINE_TELEMETRY_ONLY"
+  pii_exposure: false
+  execution_mode: "HUMAN_IN_THE_LOOP_REQUIRED"
+  min_confidence_threshold: 0.85
+  required_rbac_role: "ops-platform-engineer-tier2"
+  audit_hash_required: true
+
+target_environment:
+  os_family: "Linux-RHEL"
+  ci_class: "cmdb_ci_cache_redis"
+  block_during_active_change_window: true
+
+inputs:
+  - name: "redis_host"
+    type: "string"
+    required: true
+    validation_regex: "^[a-zA-Z0-9.-]+$"
+  - name: "redis_service"
+    type: "string"
+    default: "redis.service"
+
+credentials:
+  vault_provider: "enterprise-secrets-vault"
+  credential_alias: "vault://ops/caching/redis-ops-svc"
+  hardcoded_secrets_allowed: false
+
+execution_steps:
+  pre_check:
+    command: "systemctl is-active {{redis_service}} && redis-cli -h {{redis_host}} ping"
+    expected_exit_code: 0
+  remediation_action:
+    command: "redis-cli -h {{redis_host}} MEMORY PURGE && redis-cli -h {{redis_host}} CLIENT KILL TYPE normal SKIPME yes"
+    timeout_seconds: 30
+  post_check_health_probe:
+    command: "redis-cli -h {{redis_host}} ping | grep -q 'PONG'"
+    retry_attempts: 3
+    retry_delay_seconds: 5
+  rollback_procedure:
+    description: "If cache latency stays degraded or probe fails, fail over to replica node and page Platform-Caching-Ops."
+    command: "systemctl restart {{redis_service}} && exit 1"
+
+finops_and_sla_baseline:
+  historical_manual_mttr_minutes: 40
+  projected_gross_savings_minutes: 25
+  sla_stability_hold_hours: 72
+  estimated_memory_reclaimed_gb: 2.5

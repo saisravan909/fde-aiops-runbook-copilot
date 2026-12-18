@@ -1,0 +1,62 @@
+# ==============================================================================
+# FDE PHASE 4 (TRANSFER) STANDARD: SELF-DOCUMENTING RUNBOOK CONTRACT
+# Purpose: Safely drains idle/stale PostgreSQL pool connections and verifies
+#          database health under human-in-the-loop governance.
+# ==============================================================================
+
+runbook_id: "RB-108"
+title: "PostgreSQL Connection Pool Drain & Idle Session Reset"
+version: "1.1.0"
+owner_team: "Database-Reliability-Ops"
+risk_tier: "MEDIUM"
+
+governance:
+  data_classification: "MACHINE_TELEMETRY_ONLY"
+  pii_exposure: false
+  execution_mode: "HUMAN_IN_THE_LOOP_REQUIRED"
+  min_confidence_threshold: 0.88
+  required_rbac_role: "ops-dba-engineer-tier2"
+  audit_hash_required: true
+
+target_environment:
+  os_family: "Linux-RHEL"
+  ci_class: "cmdb_ci_db_postgresql"
+  block_during_active_change_window: true
+
+inputs:
+  - name: "db_cluster_host"
+    type: "string"
+    required: true
+    validation_regex: "^[a-zA-Z0-9.-]+$"
+  - name: "pgbouncer_service"
+    type: "string"
+    default: "pgbouncer.service"
+  - name: "idle_timeout_minutes"
+    type: "integer"
+    default: 15
+
+credentials:
+  vault_provider: "enterprise-secrets-vault"
+  credential_alias: "vault://ops/database/pgbouncer-admin-svc"
+  hardcoded_secrets_allowed: false
+
+execution_steps:
+  pre_check:
+    command: "systemctl is-active {{pgbouncer_service}} && pg_isready -h {{db_cluster_host}}"
+    expected_exit_code: 0
+  remediation_action:
+    command: "psql -h {{db_cluster_host}} -p 6432 -d pgbouncer -c 'RELOAD;' && systemctl reload {{pgbouncer_service}}"
+    timeout_seconds: 45
+  post_check_health_probe:
+    command: "pg_isready -h {{db_cluster_host}} -t 5"
+    retry_attempts: 3
+    retry_delay_seconds: 5
+  rollback_procedure:
+    description: "If pool reload fails health probe, restore previous pgbouncer.ini snapshot and escalate to DBA on-call."
+    command: "systemctl restart {{pgbouncer_service}} && exit 1"
+
+finops_and_sla_baseline:
+  historical_manual_mttr_minutes: 45
+  projected_gross_savings_minutes: 30
+  sla_stability_hold_hours: 72
+  estimated_connections_reclaimed: 120

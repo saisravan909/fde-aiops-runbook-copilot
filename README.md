@@ -77,11 +77,22 @@ Every organization and capstone project has different risk tolerances. Rather th
 fde-aiops-runbook-copilot/
 ├── .github/
 │   └── workflows/
-│       └── validate-runbook.yml   # Automated CI/CD guardrail check & Shadow Mode test runner
+│       └── validate-runbook.yml   # Automated CI/CD guardrail check, tests & Shadow Mode runner
+├── dashboard/
+│   └── index.html                 # Interactive Value Ledger UI (Track B)
+├── runbooks/
+│   ├── RB-108.yaml                # PostgreSQL connection pool drain contract (Track C)
+│   ├── RB-112.yaml                # Redis session cache eviction contract (Track C)
+│   └── RB-115.yaml                # Log volume rotation & disk cleanup contract (Track C)
 ├── LICENSE                        # Open MIT License for educational & portfolio reuse
 ├── README.md                      # Architecture overview, FDE lifecycle & capstone guide
-├── runbook-contract.yaml          # Self-documenting automation contract (guardrails, checks, rollback)
-└── evaluate_shadow_mode.py        # Zero-dependency Python evaluator for Precision, Recall & Net ROI
+├── dashboard_server.py            # Zero-dependency HTTP server & JSON API for the Value Ledger UI
+├── evaluate_shadow_mode.py        # Shadow Mode evaluator (live matcher + sample) & Net ROI ledger
+├── matcher.py                     # Zero-dependency TF-IDF log similarity matcher & PII scrubber (Track A)
+├── runbook-contract.yaml          # Root runbook contract template (RB-104)
+├── runbook_loader.py              # Zero-dependency YAML contract loader & guardrail validator
+├── test_matcher.py                # Unit tests for PII scrubbing, TF-IDF matching & contract gates
+└── test_pipeline.py               # End-to-end tests for validator, FinOps ledger & dashboard server
 ```
 
 ---
@@ -89,16 +100,23 @@ fde-aiops-runbook-copilot/
 ## 6. Quick Start (Run in GitHub Actions or Locally)
 
 ### Option A: Zero-Terminal Cloud Run (GitHub Actions)
-Every push or Pull Request to `main` automatically triggers `.github/workflows/validate-runbook.yml`, which audits the YAML guardrails and runs the Python Shadow Mode evaluator in GitHub's cloud. Click the **Actions** tab at the top of this repository to inspect live runs.
+Every push or Pull Request to `main` automatically triggers `.github/workflows/validate-runbook.yml`, which validates all YAML contracts, runs the `unittest` suite, and executes the Shadow Mode evaluator in GitHub's cloud. Click the **Actions** tab at the top of this repository to inspect live runs.
 
 ### Option B: Run Locally in 10 Seconds
-Requires **Python 3.8+** (uses the Python standard library only—no external packages needed):
+Requires **Python 3.11+** (uses the Python standard library only—no external packages needed):
 
 ```bash
-git clone https://github.com
-cd fde-aiops-runbook-copilot
+python runbook_loader.py
+python matcher.py
 python evaluate_shadow_mode.py
+python -m unittest discover -v
 ```
+
+### Option C: Launch the Interactive Value Ledger UI
+```bash
+python dashboard_server.py
+```
+Then open `http://127.0.0.1:8765` in your browser to explore Precision/Recall threshold trade-offs, Net ROI after review drag, the YAML runbook library, and live PII-scrubbed log matching.
 
 ---
 

@@ -1,0 +1,59 @@
+# ==============================================================================
+# FDE PHASE 4 (TRANSFER) STANDARD: SELF-DOCUMENTING RUNBOOK CONTRACT
+# Purpose: Safely compresses/rotates oversized /var/log archives and trims
+#          journald retention when root volume utilization crosses 95%.
+# ==============================================================================
+
+runbook_id: "RB-115"
+title: "Log Volume Rotation & Journald Disk Reclamation"
+version: "1.0.2"
+owner_team: "Core-Infrastructure-Ops"
+risk_tier: "LOW"
+
+governance:
+  data_classification: "MACHINE_TELEMETRY_ONLY"
+  pii_exposure: false
+  execution_mode: "HUMAN_IN_THE_LOOP_REQUIRED"
+  min_confidence_threshold: 0.85
+  required_rbac_role: "ops-infra-engineer-tier1"
+  audit_hash_required: true
+
+target_environment:
+  os_family: "Linux-RHEL"
+  ci_class: "cmdb_ci_linux_server"
+  block_during_active_change_window: false
+
+inputs:
+  - name: "target_hostname"
+    type: "string"
+    required: true
+    validation_regex: "^[a-zA-Z0-9-]+$"
+  - name: "journal_retention_size"
+    type: "string"
+    default: "500M"
+
+credentials:
+  vault_provider: "enterprise-secrets-vault"
+  credential_alias: "vault://ops/infra/log-maintenance-svc"
+  hardcoded_secrets_allowed: false
+
+execution_steps:
+  pre_check:
+    command: "df -P /var/log | awk 'NR==2 {print $5}'"
+    expected_exit_code: 0
+  remediation_action:
+    command: "logrotate -f /etc/logrotate.conf && journalctl --vacuum-size={{journal_retention_size}}"
+    timeout_seconds: 90
+  post_check_health_probe:
+    command: "test $(df -P /var/log | awk 'NR==2 {gsub(/%/,\"\",$5); print $5}') -lt 85"
+    retry_attempts: 2
+    retry_delay_seconds: 5
+  rollback_procedure:
+    description: "If /var/log remains above 85% after rotation, snapshot diagnostic sizes and escalate to Infrastructure On-Call."
+    command: "du -sh /var/log/* | sort -rh | head -n 10 && exit 1"
+
+finops_and_sla_baseline:
+  historical_manual_mttr_minutes: 30
+  projected_gross_savings_minutes: 20
+  sla_stability_hold_hours: 72
+  estimated_disk_reclaimed_gb: 12.0

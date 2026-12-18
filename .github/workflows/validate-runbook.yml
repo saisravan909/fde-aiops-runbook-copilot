@@ -19,17 +19,15 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Security & Governance Guardrail Check (YAML Contract)
+      - name: Security & Governance Guardrail Check (All YAML Contracts)
         run: |
-          python -c "
-          with open('runbook-contract.yaml') as f:
-              text = f.read()
-          assert 'pii_exposure: false' in text, 'FAIL: PII exposure must be false!'
-          assert 'HUMAN_IN_THE_LOOP_REQUIRED' in text, 'FAIL: Human-in-the-loop approval required!'
-          assert 'hardcoded_secrets_allowed: false' in text, 'FAIL: Hardcoded secrets prohibited!'
-          print('PASS: All FDE governance and zero-PII guardrails verified.')
-          "
+          python runbook_loader.py
 
-      - name: Run Shadow Mode Precision, Recall & Net ROI Evaluator
+      - name: Run Unit & End-to-End Pipeline Tests
         run: |
-          python evaluate_shadow_mode.py
+          python -m unittest discover -v
+
+      - name: Run Live & Sample Shadow Mode Evaluators
+        run: |
+          python evaluate_shadow_mode.py --mode live
+          python evaluate_shadow_mode.py --mode sample
